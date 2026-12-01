@@ -316,3 +316,39 @@ Captura `perf-tlou-20261201-113121` (15s, gameplay `1151–1153 draws/frame`, **
 | CPU Temp | — | — | `92°C` em `performance` (`105°C` throttling quando destravado a 60 FPS após build LTO → recomendado trocar pasta térmica) |
 
 - **Folga para áreas pesadas:** Com `11.88 µs/draw`, `56.4% idle` no `GpuComm` e `59%` de folga no `DrawRec`, a CPU aguenta até ~`2200–2400 draws/frame` a `30.0 FPS` constantes (equivalente a ~`62–65 FPS` projetados na cena média de `1150 draws/frame`).
+
+---
+
+## 13. Resultado do Teste 7 — **1080p Nativo (`1920x1080`) @ 30 FPS** (CPU fria após esfriar do build)
+Execução via atalho `~/start-tlou-1080p.sh` (gameplay `1019–1153 draws/frame`, `TLOU_RESOLUTION=1920x1080`, `TLOU_PRO_SHADOWS=0`, `TLOU_AMBIENT_SHADOWS=quarter`, `performance` @ `3598 MHz`):
+
+- **FPS & Frame pacing:** **`30.0 FPS`** cravados (`median 33.33 ms`, **`stddev 0.01–0.05 ms`**, `p99 33.38–33.40 ms`, `worst 33.4–33.7 ms`, `0` frames lentos).
+- **CPU (i5-3570):**
+  - **Temperatura:** **`66–67°C`** (saudável e fria — o pico de 92–105°C no Teste 6 foi calor residual da compilação LTO!).
+  - **`shadPS4:GpuComm`:** **`10.42–10.69 µs/draw`**, **`60.9–62.3% idle`**!
+  - **`gow3:DrawRec` (Stage B):** **`34.6–36.1% busy`** (`stage A waited 3.2–3.9%`)!
+  - **Folga para áreas pesadas:** A `10.42 µs/draw` com >62% de folga, o i5-3570 segura **30 FPS cravados até ~2.800–3.000 draws/frame** (folga enorme para qualquer cena do jogo!).
+- **GPU (RX 480/580 4GB em 1080p nativo):**
+  - **Temperatura:** **`62°C`**, fan **`994 RPM`** (silenciosa).
+  - **Consumo:** **`56.0 W`** de `116 W` (~48% do TDP).
+  - **VRAM:** **`1711–1775 MiB`** de `3487 MiB` (~50% de VRAM, `0` spill para RAM).
+- **Resumo geral (Início → Final):**
+  - **Antes:** `9–16 FPS` em `540p` (`384%` CPU saturada, 71% em spin-wait, clock `2.69 GHz`).
+  - **Depois:** **`30.0 FPS` cravados (`stddev 0.01–0.05 ms`) em `1920x1080` nativo**, `67°C` CPU / `62°C` GPU, **>60% de folga na CPU** e **~50% de folga na GPU e VRAM**.
+
+---
+
+## 14. Relatório da Sessão Longa — 40.7 min contínuos em 1080p Nativo (`boot.log`)
+- **Duração em gameplay:** `40.7 min` (`488` intervalos de 5s), saída limpa (`Menu: quit to desktop`, `0` crashes).
+- **FPS médio da sessão inteira:** **`29.91 FPS`** (`99.8%` do tempo cravado em `30.0 FPS`).
+- **Quedas < 29 FPS SEM shader compile:** **apenas 1 intervalo em 40.7 min** (`28.9 FPS` num pico de `2219 draws/frame`, `14.17 µs/draw`, `0.4% idle`).
+- **Carga média:** `draws/frame` avg `977` / max `2219` | `GpuComm idle` avg `43.0%` | `DrawRec` avg `40.7%` (max `73.0%`).
+- **GPU & VRAM (RX 480/580 em 1080p):** `62–75°C`, `56–66W` / `116W`, fan `994–1277 RPM`, VRAM máx `2755 / 3397 MiB` (`0` spills).
+- **Shaders compilados na sessão:** `3.797` novos (`13.2 s` total, picos de até `496.8 ms` em salas novas) — agora salvos em disco.
+- **CPU Temp:** `67–99°C` em `performance` (`3592 MHz` sem throttling); ao fechar o jogo, o `trap` do `start-tlou.sh` restaurou `schedutil` automaticamente e a CPU caiu para **`52°C`** em segundos.
+
+### Ajustes finais aplicados com base nos 40.7 min:
+1. **`output_res=1920x1080`** promovido a padrão oficial no `tlou.ini` (atalho extra `1080p` removido; mantidos só `The Last of Us Remastered` e `The Last of Us Remastered (Launcher)`).
+2. **`GOW3_PREP_WORKERS=1`** ativado nos scripts `~/start-tlou.sh` e `~/start-tlou-launcher.sh`: reativa o `GOW3_PREFETCH_PIPELINES` (compilação paralela adiantada de shaders) com apenas **1 worker em `SCHED_IDLE`**, aproveitando os `43%` de folga da CPU para suavizar os picos de `200–496 ms` em áreas novas sem competir com as threads de GPU/jogo.
+3. **`light_shadow_distance=85`** no `tlou.ini`: tira ~15% do alcance de sombras de luzes locais distantes, dando margem extra nas salas mais pesadas (`2200+ draws/frame`).
+4. **Dica pendente de hardware:** trocar pasta térmica / limpar cooler do i5-3570 (para baixar o pico de `99°C` → `~65–70°C`) e reiniciar o ChimeraOS 1 vez para a sessão gráfica carregar `/etc/security/limits.d/99-tlou-nice.conf` (`nice -5` real nas 3 threads de GPU).
