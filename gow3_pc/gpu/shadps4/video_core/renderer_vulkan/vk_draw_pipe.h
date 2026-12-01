@@ -198,7 +198,8 @@ private:
                     if (const char* env = std::getenv("GOW3_PIPE_SPIN_US")) {
                         return std::max(0, std::atoi(env));
                     }
-                    return Gow3Threads::Available() >= 12 ? 200 : 50;
+                    const u32 hw = Gow3Threads::Available();
+                    return hw >= 12 ? 200 : (hw <= 4 ? 2 : 50);
                 }());
                 const auto spin_until = std::chrono::steady_clock::now() + spin_time;
                 for (u32 spins = 1; available == at; ++spins) {
