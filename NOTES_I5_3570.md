@@ -236,3 +236,61 @@ Configuração testada: governor `performance`, `JOB_SLEEP=1` (original, sem `0x
   - Mesmo com os mesmos `1016 draws/frame`, `GPU thread` subiu de `18.96 µs/draw` → `23.35 µs/draw` e `Stage B busy` de `50%` → `79.2%` (`stage A waited 16.8%`).
   - Causa: binário ainda sem o patch de prioridades Linux (`nice 0` em todas as threads) e sem redução de spins (`VkRecorder`/`DrawRec`/`TLOU_JOB_SPINS=16`).
 - **Próximo passo:** Compilar o fork no ChimeraOS (patch de prioridade Linux + otimizações 4C/4T) e testar `1280x720` (ou `1080p` + FSR 3), já que a RX 480/580 está ociosa e a contagem de draws por frame independe da resolução.
+
+---
+
+## 8. Pendências para o Final (UX / ChimeraOS)
+- [ ] Criar um script único de launch (`start-tlou-chimeraos.sh`) + atalho no Steam / Gaming Mode do ChimeraOS que:
+  1. Garante governor `performance` (ou via `gamemoderun` / polkit / udev sem pedir senha).
+  2. Inicia o jogo direto dentro do distrobox `tlou` com as flags ideais para o i5-3570 + RX 480/580 em 1 clique.
+
+---
+
+## 9. Bug descoberto no Patch de Prioridades Linux (`runtime_thread.c`) — Herança de `nice` sem `RLIMIT_NICE`
+Testando o binário compilado (`9b22192`) no ChimeraOS (sem `RLIMIT_NICE`, `ulimit -e = 0`):
+- `NdJobWorkerThread 0..5` (prio 767) receberam `nice 10` corretamente.
+- Porém `NdJobWorkerThread 0` cria posteriormente outras threads do jogo (`Frame Submission`, `FlipHandler`, `GPU Interrupts Handler GfxEop/Compute0..6`, `SceFiosIO`, `DCLoader`, `VideoOutOpen`) com prioridade PS4 mais alta (`prio 699/700 -> nice 5`).
+- No Linux, threads filhas herdam o `nice 10` da thread pai. Sem `CAP_SYS_NICE` ou `RLIMIT_NICE`, `setpriority(..., 5)` falha com `EACCES` (`(refused)`), deixando threads críticas de GPU/IO/Flip presas em `nice 10` junto aos workers!
+- **Solução definitiva:**
+  1. No sistema (`/etc/security/limits.d/99-tlou-nice.conf`): `gamer - nice -10` (ou `RLIMIT_NICE=30`) permite baixar `nice` livremente → `GPU threads = -5`, `Frame/Flip/GPU Interrupts = 0`, `NdJobWorkerThread = +5` (escala idêntica ao Windows, zero `refused`).
+  2. No código (`runtime_thread.c`): sem permissão pra elevar prioridade, `pthread_create` feita a partir de thread rebaixada herda o nice rebaixado — se quisermos upstreamar, criar threads via helper ou avisar no log quando herdar nice maior.
+
+---
+
+## 10. Resultado do Teste 4 — Fork Compilado (`9b22192`, `GOW3_LTO=OFF`, sem `-march`)
+Captura `perf-tlou-20261201-103959` (20s, gameplay `1141–1142 draws/frame`, `960x540`, `fps_limit=30`, governor `performance` @ `3596 MHz`):
+
+| Métrica | Baseline (Antes) | Teste 4 (`9b22192`) | Variação |
+|---|---:|---:|---:|
+| Clock CPU | `2694 MHz` | **`3596 MHz`** | **+33.5%** |
+| FPS | `9–16 FPS` | **`30.0 FPS`** (capado em 30) | **~2.5x** |
+| Frame pacing | instável | **`33.33 ms`, `stddev 0.03–0.09 ms`, `p99 33.40 ms`** | 0 frames lentos |
+| Uso total CPU | `384% / 400%` | **`208% / 400%`** | **-46% CPU** |
+| 6x `NdJobWorkerThre` | `290.2%` (`nice 0`) | **`63.9%` (`nice 10`)** | **-78% CPU (0% spin!)** |
+| `shadPS4:GpuComm` | `34.8%` (preemptada) | **`52.2%` (`13.6–14.6 µs/draw`, `44–50% idle`)** | -27% custo/draw vs Teste 3 |
+| `gow3:DrawRec` | `27.3%` (preemptada) | **`48.7%` (`busy 48–52%`)** | Folga p/ ~56–60 FPS |
+| `gow3:VkRecorder` | `14.8%` | **`24.6%`** (`libvulkan_radeon` 6.66%, `libgow3gpu` 2.24%) | Sem spin excessivo |
+| `gow3:DrawPrep0/1` | `3.6%` (3 threads) | **`0%` (desativado)** | Eliminado |
+
+### Próximos alvos identificados pelo `perf` (`perf-tlou-20261201-103959`):
+1. **Build otimizado para a máquina:** `-march=ivybridge` + `GOW3_LTO=ON` + `-ftls-model=initial-exec` (`__tls_get_addr` = `0.77%` em `DrawRec`+`GpuComm`) + PGO.
+2. **Hotspots em `libgow3gpu.so`:**
+   - `GpuComm`: `libc memcpy` (`4.87%`), `NotePendingGpuWrite` (`1.60%`), `BufferResource::GetSharp` (`1.55%`), `SyncSrtTables` (`0.95%`), `ConstantRing::Allocate` (`0.79%`).
+   - `DrawRec`: `BindBuffers` (`1.28%`), `BindTextures` (`1.11%`), `std::unordered_map<u64,u64>::operator[]` (`0.93%` → trocar por `tsl::robin_map`), `Pipeline::BindResources` (`0.86%`), `BarrierTracker::FindNode` (`0.74%`).
+3. **`RLIMIT_NICE` no ChimeraOS:** configurar `/etc/security/limits.d/99-tlou-nice.conf` (`gamer - nice -10`) para eliminar `(refused)` em `Frame Submission`, `FlipHandler` e `GPU Interrupts`.
+
+---
+
+## 11. Resultado do Teste 5 — Teto real de FPS sem cap (`fps_limit=60`, `GOW3_LTO=OFF`)
+Captura `perf-tlou-20261201-104919` (15s, gameplay `1151–1152 draws/frame`, `960x540`, `TLOU_PRO_SHADOWS=0`, `TLOU_AMBIENT_SHADOWS=quarter`, `object_motion=0`, governor `performance` @ `3592 MHz`):
+
+- **FPS real alcançado:** **`47.0 – 49.6 FPS`** (`median 19.66 – 20.70 ms`, `p99 27.51 – 36.46 ms`)!
+- **CPU por thread (`305%` de `400%`):**
+  - `shadPS4:GpuComm`: **`87.2%`** (`15.03–15.53 µs/draw`, `idle 0.9–1.4%`, `stage A waited 18.7%`) → **Gargalo #1**
+  - `gow3:DrawRec`: **`74.1%`** (`stage B busy 88.4%`) → **Gargalo #2**
+  - `gow3:VkRecorder`: `34.4%`
+  - `6x NdJobWorkerThre`: `88.0%` somados (`13.3–16.7%` cada, `nice 10`)
+- **Otimizações aplicadas na sequência (para Teste 6 A/B):**
+  1. `buffer_cache.h`/`cpp`: `gpu_write_window_tick` e `gpu_write_page_tick` migrados de `std::unordered_map<u64, u64>` para `tsl::robin_map<u64, u64>`.
+  2. `CMakeLists.txt` + `build.sh`: adicionado `-ftls-model=initial-exec` (elimina `__tls_get_addr` em `libgow3gpu.so`) e opção `GOW3_MARCH=ivybridge` (`-march=ivybridge -mtune=ivybridge -O3`).
+  3. Compilação no ChimeraOS com `GOW3_LTO=ON GOW3_MARCH=ivybridge` + configuração de `RLIMIT_NICE` (`/etc/security/limits.d/99-tlou-nice.conf`) para `nice -5` real nas 3 threads de GPU.
