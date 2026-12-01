@@ -51,10 +51,10 @@ u32 DefaultWorkerCount() {
     if (const char* env = std::getenv("GOW3_PREP_WORKERS")) {
         return static_cast<u32>(std::clamp(std::atoi(env), 0, 16));
     }
-    // On 4-thread CPUs (e.g. 4C/4T i5-3570), the game's 6 job workers and 3 GPU threads already
-    // oversubscribe all 4 cores; speculative prep workers + scanner only add contention.
+    // On 4-thread CPUs (e.g. 4C/4T i5-3570), keep 1 SCHED_IDLE worker (+scanner) instead of 2 so
+    // GOW3_PREFETCH_PIPELINES still pre-compiles new shaders in parallel without extra contention.
     if (Gow3Threads::Available() <= 4) {
-        return 0;
+        return 1;
     }
     // Workers are SCHED_IDLE and claim whole buffers, so more of them only use more idle
     // cores: half the hardware threads (Steam Deck 4, 16-thread desktop 8).

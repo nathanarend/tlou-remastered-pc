@@ -1,24 +1,30 @@
 <div align="center">
 
-# The Last of Us Remastered — PC Port
+# The Last of Us Remastered — PC Port (Low-End & Linux Fork)
 
-**The PS4 *The Last of Us Remastered* running natively on Windows.**
+**Fork of [ravencaio/tlou-remastered-pc](https://github.com/ravencaio/tlou-remastered-pc) focused on 4-core / legacy CPUs (Sandy/Ivy Bridge, 4C/4T), 4 GB GPUs, and Linux.**  
+*Fork focado em PCs mais fracos (4 núcleos / Sandy & Ivy Bridge), GPUs de 4 GB e Linux — mantendo compatibilidade total com o projeto original.*
 
-[![Release](https://img.shields.io/github/v/release/ravencaio/tlou-remastered-pc?style=for-the-badge&color=2e7d32&label=release)](https://github.com/ravencaio/tlou-remastered-pc/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/ravencaio/tlou-remastered-pc/total?style=for-the-badge&color=1565c0)](https://github.com/ravencaio/tlou-remastered-pc/releases)
-[![Discord](https://img.shields.io/badge/Discord-Join%20the%20server-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/9mnjjezcNj)
+[![Upstream](https://img.shields.io/badge/Upstream-ravencaio%2Ftlou--remastered--pc-2e7d32?style=for-the-badge&logo=github)](https://github.com/ravencaio/tlou-remastered-pc)
+[![Low-End Guide](https://img.shields.io/badge/Low--End%20%26%20Linux%20Guide-EN%20%2F%20PT--BR-1565c0?style=for-the-badge)](LOW_END_GUIDE.md)
+[![Discord](https://img.shields.io/badge/Discord-Upstream%20Server-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/9mnjjezcNj)
 <br>
-![Platform](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?style=for-the-badge&logo=windows&logoColor=white)
+![Platform](https://img.shields.io/badge/Windows%20%7C%20Linux-x86--64-0078D6?style=for-the-badge&logo=linux&logoColor=white)
 ![Vulkan](https://img.shields.io/badge/Vulkan-1.3-AC162C?style=for-the-badge&logo=vulkan&logoColor=white)
 [![License](https://img.shields.io/badge/license-GPL--2.0--or--later-555?style=for-the-badge)](LICENSE)
 
-[**⬇️ Download**](https://github.com/ravencaio/tlou-remastered-pc/releases/latest) ·
+[**⚡ Low-End & Linux Guide (EN/PT-BR)**](LOW_END_GUIDE.md) ·
+[**⬇️ Upstream Releases**](https://github.com/ravencaio/tlou-remastered-pc/releases/latest) ·
 [**🎮 Playing**](#-playing) ·
 [**⚠️ Known issues**](#%EF%B8%8F-known-issues) ·
-[**🛠️ Building**](#%EF%B8%8F-building) ·
-[**💬 Discord**](https://discord.gg/9mnjjezcNj)
+[**🛠️ Building**](#%EF%B8%8F-building)
 
 </div>
+
+> [!NOTE]
+> **About this fork / Sobre este fork:**
+> - 🇺🇸 All credit for the port belongs to **[ravencaio](https://github.com/ravencaio/tlou-remastered-pc)** and upstream contributors. This fork adds Linux thread priorities (`setpriority`), 4C/4T spin-wait tuning (`TLOU_JOB_SPINS`, `VkRecorder`/`DrawRec`), `tsl::robin_map` in `buffer_cache`, `-ftls-model=initial-exec`, and optional `GOW3_MARCH` builds. Tested on an **Intel Core i5-3570 (2012, 4C/4T) + RX 480 4 GB**: improved from **9–16 FPS @ 540p** (`384%` CPU) to a **locked 30.0 FPS @ 1080p native** (`191%` CPU, `29.91 FPS` avg over 40+ min). See **[LOW_END_GUIDE.md](LOW_END_GUIDE.md)** for full benchmarks and setup.
+> - 🇧🇷 Todo o crédito do port é do **[ravencaio](https://github.com/ravencaio/tlou-remastered-pc)** e da comunidade original. Este fork traz otimizações voltadas para CPUs antigas/4 núcleos e Linux (prioridades de threads no Linux, redução de spin-waits em 4C/4T, `tsl::robin_map`, TLS `initial-exec` e build com `GOW3_MARCH`). Testado em um **i5-3570 (2012, 4C/4T) + RX 480 4 GB**: subiu de **9–16 FPS em 540p** (`384%` CPU) para **30.0 FPS cravados em 1080p nativo** (`191%` CPU, média `29.91 FPS` em +40 min). Veja o passo a passo completo em **[LOW_END_GUIDE.md](LOW_END_GUIDE.md)**.
 
 ---
 
