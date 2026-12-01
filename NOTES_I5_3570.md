@@ -239,10 +239,14 @@ Configuração testada: governor `performance`, `JOB_SLEEP=1` (original, sem `0x
 
 ---
 
-## 8. Pendências para o Final (UX / ChimeraOS)
-- [ ] Criar um script único de launch (`start-tlou-chimeraos.sh`) + atalho no Steam / Gaming Mode do ChimeraOS que:
-  1. Garante governor `performance` (ou via `gamemoderun` / polkit / udev sem pedir senha).
-  2. Inicia o jogo direto dentro do distrobox `tlou` com as flags ideais para o i5-3570 + RX 480/580 em 1 clique.
+## 8. UX / Launch em 1 Clique no ChimeraOS (Concluído)
+- [x] Pasta antiga `TLOU-Remastered-linux` removida após migração física de `analysis/` (saves, cache, `tlou.ini`, `launcher.json`) e `gow3_pc/out/pydeps/` (`iced_x86`) para `tlou-remastered-pc/`.
+- [x] Helper `/etc/tlou-set-governor` + `/etc/sudoers.d/tlou-governor` (sem senha, restrito a `performance` e `schedutil`).
+- [x] `/etc/security/limits.d/99-tlou-nice.conf` (`gamer - nice -10`) garantindo `nice -5` real nas 3 threads de GPU sem `refused`.
+- [x] Scripts de 1 clique criados:
+  - `/home/gamer/start-tlou.sh`: ativa governor `performance` → inicia o jogo direto em `distrobox tlou` (`TLOU_AMBIENT_SHADOWS=quarter`, `TLOU_PRO_SHADOWS=0`) → devolve `schedutil` ao fechar.
+  - `/home/gamer/start-tlou-launcher.sh`: ativa governor `performance` → abre o Launcher (`tlou_launcher.pyw`) → devolve `schedutil` ao fechar.
+- [x] Atalhos `.desktop` instalados em `~/.local/share/applications/` e `~/Área de trabalho/` (`The Last of Us Remastered` e `The Last of Us Remastered (Launcher)`), prontos para adicionar ao Steam (Gaming Mode).
 
 ---
 
@@ -294,3 +298,21 @@ Captura `perf-tlou-20261201-104919` (15s, gameplay `1151–1152 draws/frame`, `9
   1. `buffer_cache.h`/`cpp`: `gpu_write_window_tick` e `gpu_write_page_tick` migrados de `std::unordered_map<u64, u64>` para `tsl::robin_map<u64, u64>`.
   2. `CMakeLists.txt` + `build.sh`: adicionado `-ftls-model=initial-exec` (elimina `__tls_get_addr` em `libgow3gpu.so`) e opção `GOW3_MARCH=ivybridge` (`-march=ivybridge -mtune=ivybridge -O3`).
   3. Compilação no ChimeraOS com `GOW3_LTO=ON GOW3_MARCH=ivybridge` + configuração de `RLIMIT_NICE` (`/etc/security/limits.d/99-tlou-nice.conf`) para `nice -5` real nas 3 threads de GPU.
+
+---
+
+## 12. Resultado do Teste 6 — Build Final (`77a5174`: `LTO ON` + `-march=ivybridge -O3` + `-ftls-model=initial-exec` + `robin_map` + `RLIMIT_NICE`)
+Captura `perf-tlou-20261201-113121` (15s, gameplay `1151–1153 draws/frame`, **`1280x720` @ `30 FPS`**, `TLOU_PRO_SHADOWS=0`, `TLOU_AMBIENT_SHADOWS=quarter`, `object_motion=0`, governor `performance` @ `3592 MHz`):
+
+| Métrica | Baseline (`540p`) | Teste 4 sem LTO (`540p`) | **Teste 6 Final (`720p`)** |
+|---|---:|---:|---:|
+| FPS | `9–16 FPS` | `30.0 FPS` | **`30.0 FPS` (`worst 33.4 ms`, `stddev 0.02 ms`, `p99 33.38 ms`)** |
+| Uso total CPU | `384% / 400%` | `208% / 400%` | **`191% / 400%` (>52% de CPU livre!)** |
+| `shadPS4:GpuComm` | `34.8%` (preemptada) | `52.2%` (`13.6 µs/draw`, `49.8% idle`) | **`50.3%` (`11.88 µs/draw`, `56.4% idle`, `nice -5`)** |
+| `gow3:DrawRec` | `27.3%` (preemptada) | `48.7%` (`stage B busy 48.1%`) | **`43.7%` (`stage B busy 41.0%`, `nice -5`)** |
+| `gow3:VkRecorder` | `14.8%` | `24.6%` | **`21.3%` (`nice -5`)** |
+| `6x NdJobWorkerThre` | `290.2%` (`nice 0`) | `63.9%` (`nice 10`) | **`59.1%` (`nice 5`)** |
+| RX 480/580 (GPU) | — | — | `71°C`, `53W` / `116W`, fan `999 RPM` |
+| CPU Temp | — | — | `92°C` em `performance` (`105°C` throttling quando destravado a 60 FPS após build LTO → recomendado trocar pasta térmica) |
+
+- **Folga para áreas pesadas:** Com `11.88 µs/draw`, `56.4% idle` no `GpuComm` e `59%` de folga no `DrawRec`, a CPU aguenta até ~`2200–2400 draws/frame` a `30.0 FPS` constantes (equivalente a ~`62–65 FPS` projetados na cena média de `1150 draws/frame`).
